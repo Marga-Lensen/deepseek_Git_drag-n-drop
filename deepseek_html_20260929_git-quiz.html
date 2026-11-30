@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Git Drag &amp; Drop Exercises</title>
+<style>
+  :root{
+    --bg:#0f172a;
+    --panel:#1e293b;
+    --panel-2:#273449;
+    --accent:#0e7490;
+    --accent-2:#f97316;
+    --text:#e2e8f0;
+    --muted:#94a3b8;
+    --ok:#22c55e;
+    --bad:#ef4444;
+    --slot:#0b1220;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    background:radial-gradient(circle at 20% 0%,#1e293b,#0f172a 60%);
+    color:var(--text);
+    display:flex;flex-direction:column;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex;align-items:center;gap:16px;
+    padding:14px 22px;
+    background:rgba(15,23,42,.85);
+    border-bottom:1px solid #334155;
+    backdrop-filter:blur(6px);
+    flex-wrap:wrap;
+  }
+  header h1{
+    font-size:1.05rem;margin:0;font-weight:600;letter-spacing:.3px;
+  }
+  header h1 span{color:var(--accent-2);}
+  .spacer{flex:1;}
+  .progress-wrap{
+    display:flex;align-items:center;gap:10px;font-size:.85rem;color:var(--muted);
+  }
+  .progress-bar{
+    width:160px;height:8px;border-radius:99px;background:#334155;overflow:hidden;
+  }
+  .progress-bar > div{
+    height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));
+    transition:width .35s ease;
+  }
+
+  /* ---------- Slide area ---------- */
+  main{
+    flex:1;display:flex;align-items:flex-start;justify-content:center;
+    padding:26px 22px 40px;
+  }
+  .slide{
+    width:100%;max-width:1180px;
+    display:none;
+    animation:fade .3s ease;
+  }
+  .slide.active{display:block;}
+  @keyframes fade{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+
+  .scenario{
+    background:var(--panel);
+    border:1px solid #334155;
+    border-left:5px solid var(--accent-2);
+    border-radius:12px;
+    padding:16px 20px;
+    margin-bottom:20px;
+  }
+  .scenario h2{
+    margin:0 0 6px;font-size:1.05rem;color:#fff;
+  }
+  .scenario p{
+    margin:0;color:var(--muted);font-size:.92rem;line-height:1.5;
+  }
+
+  .board{
+    display:grid;
+    grid-template-columns:1fr 340px;
+    gap:22px;
+    align-items:start;
+  }
+  @media (max-width:880px){
+    .board{grid-template-columns:1fr;}
+  }
+
+  /* ---------- Drop slots ---------- */
+  .slots{display:flex;flex-direction:column;gap:10px;}
+  .slot{
+    display:flex;align-items:center;gap:12px;
+    background:var(--slot);
+    border:2px dashed #475569;
+    border-radius:10px;
+    padding:10px 14px;
+    min-height:52px;
+    transition:border-color .18s,background .18s,transform .18s;
+  }
+  .slot .num{
+    flex:0 0 30px;height:30px;border-radius:50%;
+    background:#334155;color:#cbd5e1;
+    display:grid;place-items:center;
+    font-size:.8rem;font-weight:700;
+  }
+  .slot .drop{
+    flex:1;min-height:32px;
+    display:flex;align-items:center;
+    color:#475569;font-size:.85rem;font-style:italic;
+  }
+  .slot.over{
+    border-color:var(--accent-2);
+    background:#132033;
+    transform:scale(1.01);
+  }
+  .slot.filled{border-style:solid;border-color:#3f4f66;}
+  .slot.correct{border-color:var(--ok);box-shadow:0 0 0 1px rgba(34,197,94,.35);}
+  .slot.wrong{border-color:var(--bad);box-shadow:0 0 0 1px rgba(239,68,68,.35);}
+  .slot .clear{
+    background:transparent;border:none;color:#64748b;cursor:pointer;
+    font-size:1rem;line-height:1;padding:4px 6px;border-radius:6px;
+  }
+  .slot .clear:hover{color:var(--bad);background:#1e293b;}
+
+  /* ---------- Command cards ---------- */
+  .bank-title{
+    font-size:.78rem;text-transform:uppercase;letter-spacing:1.2px;
+    color:var(--muted);margin:0 0 10px;
+  }
+  .bank{
+    display:flex;flex-direction:column;gap:9px;
+  }
+  .card{
+    background:linear-gradient(135deg,var(--accent),#155e75);
+    color:#fff;
+    border-radius:9px;
+    padding:11px 14px;
+    font-family:"Consolas","SFMono-Regular",Menlo,monospace;
+    font-size:.86rem;
+    cursor:grab;
+    user-select:none;
+    border:1px solid rgba(255,255,255,.12);
+    box-shadow:0 2px 0 rgba(0,0,0,.25);
+    transition:transform .12s,box-shadow .12s,opacity .12s;
+    touch-action:none;
+  }
+  .card:hover{transform:translateY(-2px);box-shadow:0 5px 12px rgba(0,0,0,.4);}
+  .card:active{cursor:grabbing;}
+  .card.dragging{opacity:.35;}
+  .card.used{display:none;}
+  .card.placed{
+    background:linear-gradient(135deg,var(--accent-2),#c2410c);
+    cursor:grab;margin:0;flex:1;box-shadow:none;
+  }
+
+  /* ---------- Actions ---------- */
+  .actions{
+    display:flex;gap:12px;flex-wrap:wrap;margin-top:22px;align-items:center;
+  }
+  button.btn{
+    font:inherit;font-weight:600;font-size:.9rem;
+    padding:10px 20px;border-radius:9px;cursor:pointer;
+    border:1px solid #475569;background:#1e293b;color:var(--text);
+    transition:background .18s,transform .12s,border-color .18s;
+  }
+  button.btn:hover{background:#2b3a52;transform:translateY(-1px);}
+  button.btn.primary{
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    border:none;color:#fff;
+  }
+  button.btn.primary:hover{filter:brightness(1.1);}
+  button.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;}
+
+  .feedback{
+    font-size:.9rem;font-weight:600;min-height:20px;
+  }
+  .feedback.ok{color:var(--ok);}
+  .feedback.bad{color:var(--bad);}
+
+  /* ---------- Bottom navigation ---------- */
+  footer{
+    display:flex;align-items:center;justify-content:center;gap:14px;
+    padding:14px;border-top:1px solid #334155;background:rgba(15,23,42,.85);
+  }
+  .dots{display:flex;gap:8px;}
+  .dot{
+    width:11px;height:11px;border-radius:50%;background:#475569;
+    border:none;cursor:pointer;padding:0;transition:background .2s,transform .2s;
+  }
+  .dot.active{background:var(--accent-2);transform:scale(1.25);}
+  .dot.done{background:var(--ok);}
+
+  /* Success toast */
+  .toast{
+    position:fixed;inset:auto 0 auto 0;bottom:80px;
+    margin:auto;width:max-content;max-width:90vw;
+    background:var(--ok);color:#04220f;font-weight:700;
+    padding:12px 26px;border-radius:99px;
+    box-shadow:0 10px 30px rgba(0,0,0,.45);
+    opacity:0;pointer-events:none;transform:translateY(14px);
+    transition:opacity .25s,transform .25s;
+    z-index:50;font-size:.95rem;
+  }
+  .toast.show{opacity:1;transform:none;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Git <span>Drag &amp; Drop</span> Exercises</h1>
+  <div class="spacer"></div>
+  <div class="progress-wrap">
+    <span id="progressLabel">0 / 5 solved</span>
+    <div class="progress-bar"><div id="progressFill"></div></div>
+  </div>
+</header>
+
+<main id="main"></main>
+
+<footer>
+  <button class="btn" id="prevBtn">&larr; Back</button>
+  <div class="dots" id="dots"></div>
+  <button class="btn" id="nextBtn">Next &rarr;</button>
+</footer>
+
+<div class="toast" id="toast">&#9989; Correct! All steps are in the right order.</div>
+
+<script>
+/* =========================================================
+   1) DATA - scenarios, bank cards, and solutions
+   ========================================================= */
+const SLIDES = [
+  {
+    title: "Scenario 1: Initializing a New Vanilla JS Project",
+    scenario: "You created a new folder on your computer for a JavaScript Quiz App. Now you want to initialize Git, record your first snapshot, link it to an empty GitHub repository, and push it up.",
+    bank: [
+      "git add .",
+      "git init",
+      "git push -u origin main",
+      'git commit -m "Initial setup"',
+      "git remote add origin <URL>",
+      "git status"
+    ],
+    solution: [
+      "git init",
+      "git status",
+      "git add .",
+      'git commit -m "Initial setup"',
+      "git remote add origin <URL>",
+      "git push -u origin main"
+    ]
+  },
+  {
+    title: "Scenario 2: The Daily Save Loop (Feature Progress)",
+    scenario: "You just finished writing a JavaScript function that handles localStorage. You want to verify modified files, stage them, make a snapshot, and back it up to GitHub.",
+    bank: [
+      'git commit -m "Add storage"',
+      "git push",
+      "git status",
+      "git add ."
+    ],
+    solution: [
+      "git status",
+      "git add .",
+      'git commit -m "Add storage"',
+      "git push"
+    ]
+  },
+  {
+    title: "Scenario 3: Creating & Starting a Feature Branch",
+    scenario: "You are currently on main. Before starting work on a DOM manipulation feature (feature/dom-quiz), you want to switch to main, get any remote updates, and create your new branch.",
+    bank: [
+      "git checkout -b feature/dom-quiz",
+      "git pull",
+      "git checkout main",
+      "git status"
+    ],
+    solution: [
+      "git checkout main",
+      "git pull",
+      "git checkout -b feature/dom-quiz",
+      "git status"
+    ]
+  },
+  {
+    title: "Scenario 4: Merging Feature Branch Back to Main",
+    scenario: "Your DOM feature is complete and committed on feature/dom-quiz. Now you want to bring those changes back into main and push the updated main to GitHub.",
+    bank: [
+      "git merge feature/dom-quiz",
+      "git push",
+      "git checkout main",
+      "git pull"
+    ],
+    solution: [
+      "git checkout main",
+      "git pull",
+      "git merge feature/dom-quiz",
+      "git push"
+    ]
+  },
+  {
+    title: "Scenario 5: Fork Syncing (origin vs. upstream)",
+    scenario: "You want to sync your local branch with new exercises added to the class repository (upstream), and then update your personal GitHub fork (origin).",
+    bank: [
+      "git push origin main",
+      "git pull upstream main",
+      "git checkout main"
+    ],
+    solution: [
+      "git checkout main",
+      "git pull upstream main",
+      "git push origin main"
+    ]
+  }
+];
+
+/* =========================================================
+   2) STATE
+   ========================================================= */
+const state = SLIDES.map(() => ({
+  slots: [],      // String or null per slot
+  checked: false
+}));
+
+let current = 0;
+
+const mainEl     = document.getElementById("main");
+const dotsEl     = document.getElementById("dots");
+const prevBtn    = document.getElementById("prevBtn");
+const nextBtn    = document.getElementById("nextBtn");
+const progLabel  = document.getElementById("progressLabel");
+const progFill   = document.getElementById("progressFill");
+const toastEl    = document.getElementById("toast");
+
+/* =========================================================
+   3) RENDERING
+   ========================================================= */
+function buildSlides(){
+  mainEl.innerHTML = "";
+  SLIDES.forEach((s, i) => {
+    const slide = document.createElement("section");
+    slide.className = "slide" + (i === 0 ? " active" : "");
+    slide.dataset.index = i;
+
+    slide.innerHTML = `
+      <div class="scenario">
+        <h2>${s.title}</h2>
+        <p>${s.scenario}</p>
+      </div>
+      <div class="board">
+        <div>
+          <p class="bank-title">Put the steps in the correct order</p>
+          <div class="slots" data-slots="${i}"></div>
+        </div>
+        <div>
+          <p class="bank-title">Command Bank</p>
+          <div class="bank" data-bank="${i}"></div>
+          <div class="actions">
+            <button class="btn primary" data-check="${i}">Check</button>
+            <button class="btn" data-reset="${i}">Reset</button>
+            <span class="feedback" data-feedback="${i}"></span>
+          </div>
+        </div>
+      </div>
+    `;
+    mainEl.appendChild(slide);
+  });
+}
+
+function renderSlide(i){
+  const s = SLIDES[i];
+  const st = state[i];
+
+  /* Slots */
+  const slotsWrap = document.querySelector(`[data-slots="${i}"]`);
+  slotsWrap.innerHTML = "";
+  s.solution.forEach((_, idx) => {
+    const slot = document.createElement("div");
+    slot.className = "slot";
+    slot.dataset.index = idx;
+
+    const num = document.createElement("div");
+    num.className = "num";
+    num.textContent = idx + 1;
+
+    const drop = document.createElement("div");
+    drop.className = "drop";
+
+    const clear = document.createElement("button");
+    clear.className = "clear";
+    clear.type = "button";
+    clear.title = "Remove";
+    clear.textContent = "\u2715";
+    clear.style.visibility = "hidden";
+
+    slot.append(num, drop, clear);
+    slotsWrap.appendChild(slot);
+  });
+
+  /* Bank */
+  const bankWrap = document.querySelector(`[data-bank="${i}"]`);
+  bankWrap.innerHTML = "";
+  s.bank.forEach(cmd => {
+    bankWrap.appendChild(makeCard(cmd, i));
+  });
+
+  document.querySelector(`[data-feedback="${i}"]`).textContent = "";
+  restoreState(i);
+  updateProgress();
+}
+
+function makeCard(cmd, slideIndex){
+  const card = document.createElement("div");
+  card.className = "card";
+  card.textContent = cmd;
+  card.dataset.cmd = cmd;
+  card.dataset.slide = slideIndex;
+  card.draggable = true;
+  return card;
+}
+
+/* =========================================================
+   4) DRAG & DROP (HTML5 + touch fallback)
+   ========================================================= */
+let dragData = null;
+
+document.addEventListener("dragstart", e => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  const fromSlot = card.closest(".slot");
+  dragData = {
+    cmd: card.dataset.cmd,
+    slide: Number(card.dataset.slide),
+    fromSlot: fromSlot ? Number(fromSlot.dataset.index) : null
+  };
+  card.classList.add("dragging");
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", card.dataset.cmd);
+});
+
+document.addEventListener("dragend", e => {
+  const card = e.target.closest(".card");
+  if (card) card.classList.remove("dragging");
+  document.querySelectorAll(".slot.over").forEach(s => s.classList.remove("over"));
+});
+
+document.addEventListener("dragover", e => {
+  const slot = e.target.closest(".slot");
+  if (!slot) return;
+  e.preventDefault();
+  slot.classList.add("over");
+});
+
+document.addEventListener("dragleave", e => {
+  const slot = e.target.closest(".slot");
+  if (slot) slot.classList.remove("over");
+});
+
+document.addEventListener("drop", e => {
+  const slot = e.target.closest(".slot");
+  if (!slot || !dragData) return;
+  e.preventDefault();
+  slot.classList.remove("over");
+
+  const slide = Number(slot.closest(".slide").dataset.index);
+  if (slide !== dragData.slide) return;
+
+  placeInSlot(slide, Number(slot.dataset.index), dragData.cmd, dragData.fromSlot);
+  dragData = null;
+});
+
+/* --- Touch support (mobile / tablet) --- */
+let touchCard = null, touchGhost = null;
+
+document.addEventListener("touchstart", e => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  touchCard = card;
+  const rect = card.getBoundingClientRect();
+  touchGhost = card.cloneNode(true);
+  touchGhost.style.cssText += `
+    position:fixed;z-index:999;pointer-events:none;
+    width:${rect.width}px;left:${rect.left}px;top:${rect.top}px;
+    opacity:.85;transform:scale(1.03);
+  `;
+  document.body.appendChild(touchGhost);
+  card.classList.add("dragging");
+}, {passive:true});
+
+document.addEventListener("touchmove", e => {
+  if (!touchCard || !touchGhost) return;
+  const t = e.touches[0];
+  touchGhost.style.left = (t.clientX - touchGhost.offsetWidth / 2) + "px";
+  touchGhost.style.top  = (t.clientY - touchGhost.offsetHeight / 2) + "px";
+  e.preventDefault();
+}, {passive:false});
+
+document.addEventListener("touchend", e => {
+  if (!touchCard) return;
+  const t = e.changedTouches[0];
+  touchGhost?.remove();
+  const el = document.elementFromPoint(t.clientX, t.clientY);
+  const slot = el?.closest(".slot");
+
+  if (slot){
+    const slide = Number(slot.closest(".slide").dataset.index);
+    const fromSlot = touchCard.closest(".slot");
+    if (slide === Number(touchCard.dataset.slide)){
+      placeInSlot(
+        slide,
+        Number(slot.dataset.index),
+        touchCard.dataset.cmd,
+        fromSlot ? Number(fromSlot.dataset.index) : null
+      );
+    }
+  }
+  touchCard.classList.remove("dragging");
+  touchCard = null; touchGhost = null;
+});
+
+/* =========================================================
+   5) LOGIC: place / remove / check
+   ========================================================= */
+function placeInSlot(slideIndex, slotIndex, cmd, fromSlotIndex){
+  const st = state[slideIndex];
+
+  // If slot is occupied -> send old card back to the bank
+  if (st.slots[slotIndex] != null){
+    returnToBank(slideIndex, st.slots[slotIndex]);
+  }
+  // If the card comes from another slot -> empty that slot
+  if (fromSlotIndex != null && st.slots[fromSlotIndex] === cmd){
+    st.slots[fromSlotIndex] = null;
+    renderSlot(slideIndex, fromSlotIndex);
+  }
+  // Hide the card in the bank
+  hideBankCard(slideIndex, cmd);
+
+  st.slots[slotIndex] = cmd;
+  st.checked = false;
+  renderSlot(slideIndex, slotIndex);
+  clearFeedback(slideIndex);
+  updateProgress();
+}
+
+function removeFromSlot(slideIndex, slotIndex){
+  const st = state[slideIndex];
+  const cmd = st.slots[slotIndex];
+  if (cmd == null) return;
+  st.slots[slotIndex] = null;
+  st.checked = false;
+  returnToBank(slideIndex, cmd);
+  renderSlot(slideIndex, slotIndex);
+  clearFeedback(slideIndex);
+  updateProgress();
+}
+
+function returnToBank(slideIndex, cmd){
+  const bankCard = document.querySelector(
+    `[data-bank="${slideIndex}"] .card[data-cmd="${cssEscape(cmd)}"]`
+  );
+  bankCard?.classList.remove("used");
+}
+
+function hideBankCard(slideIndex, cmd){
+  const bankCard = document.querySelector(
+    `[data-bank="${slideIndex}"] .card[data-cmd="${cssEscape(cmd)}"]`
+  );
+  bankCard?.classList.add("used");
+}
+
+function renderSlot(slideIndex, slotIndex){
+  const st = state[slideIndex];
+  const slotEl = document.querySelector(
+    `[data-slots="${slideIndex}"] .slot[data-index="${slotIndex}"]`
+  );
+  if (!slotEl) return;
+
+  const drop = slotEl.querySelector(".drop");
+  const clear = slotEl.querySelector(".clear");
+  const cmd = st.slots[slotIndex];
+
+  slotEl.classList.remove("correct", "wrong", "filled");
+  drop.innerHTML = "";
+
+  if (cmd == null){
+    drop.textContent = "Drop here \u2026";
+    clear.style.visibility = "hidden";
+  } else {
+    const card = makeCard(cmd, slideIndex);
+    card.classList.add("placed");
+    card.draggable = true;
+    drop.textContent = "";
+    drop.appendChild(card);
+    clear.style.visibility = "visible";
+    slotEl.classList.add("filled");
+  }
+
+  if (st.checked && cmd != null){
+    slotEl.classList.add(cmd === SLIDES[slideIndex].solution[slotIndex] ? "correct" : "wrong");
+  }
+}
+
+/* Click on \u2715 */
+document.addEventListener("click", e => {
+  const clearBtn = e.target.closest(".clear");
+  if (clearBtn){
+    const slot = clearBtn.closest(".slot");
+    const slide = Number(slot.closest(".slide").dataset.index);
+    removeFromSlot(slide, Number(slot.dataset.index));
+    return;
+  }
+
+  const checkBtn = e.target.closest("[data-check]");
+  if (checkBtn) checkSlide(Number(checkBtn.dataset.check));
+
+  const resetBtn = e.target.closest("[data-reset]");
+  if (resetBtn) resetSlide(Number(resetBtn.dataset.reset));
+});
+
+/* =========================================================
+   6) CHECK / RESET / PROGRESS
+   ========================================================= */
+function checkSlide(i){
+  const st = state[i];
+  const sol = SLIDES[i].solution;
+  const fb = document.querySelector(`[data-feedback="${i}"]`);
+
+  const empty = st.slots.some(v => v == null);
+  if (empty){
+    fb.textContent = "\u26A0\uFE0F Please fill in every step.";
+    fb.className = "feedback bad";
+    return;
+  }
+
+  st.checked = true;
+  let allCorrect = true;
+
+  sol.forEach((_, idx) => {
+    const slotEl = document.querySelector(
+      `[data-slots="${i}"] .slot[data-index="${idx}"]`
+    );
+    slotEl.classList.remove("correct", "wrong");
+    const ok = st.slots[idx] === sol[idx];
+    slotEl.classList.add(ok ? "correct" : "wrong");
+    if (!ok) allCorrect = false;
+  });
+
+  if (allCorrect){
+    fb.textContent = "\u2705 Perfect! All steps are correct.";
+    fb.className = "feedback ok";
+    showToast();
+  } else {
+    fb.textContent = "\u274C Not quite \u2013 check the red slots.";
+    fb.className = "feedback bad";
+  }
+  updateProgress();
+}
+
+function resetSlide(i){
+  state[i] = {slots: SLIDES[i].solution.map(() => null), checked: false};
+  renderSlide(i);
+  showSlide(current);
+}
+
+function solvedCount(){
+  return state.filter((st, i) =>
+    st.checked && st.slots.every((v, idx) => v === SLIDES[i].solution[idx])
+  ).length;
+}
+
+function updateProgress(){
+  const total = SLIDES.length;
+  const solved = solvedCount();
+  progLabel.textContent = `${solved} / ${total} solved`;
+  progFill.style.width = (solved / total * 100) + "%";
+
+  document.querySelectorAll(".dot").forEach((dot, i) => {
+    dot.classList.toggle("done", isSolved(i));
+  });
+}
+
+function isSolved(i){
+  const st = state[i];
+  return st.checked && st.slots.every((v, idx) => v === SLIDES[i].solution[idx]);
+}
+
+/* =========================================================
+   7) NAVIGATION
+   ========================================================= */
+function buildDots(){
+  dotsEl.innerHTML = "";
+  SLIDES.forEach((_, i) => {
+    const d = document.createElement("button");
+    d.className = "dot";
+    d.type = "button";
+    d.title = `Scenario ${i + 1}`;
+    d.addEventListener("click", () => showSlide(i));
+    dotsEl.appendChild(d);
+  });
+}
+
+function showSlide(i){
+  current = Math.max(0, Math.min(SLIDES.length - 1, i));
+  document.querySelectorAll(".slide").forEach((el, idx) => {
+    el.classList.toggle("active", idx === current);
+  });
+  document.querySelectorAll(".dot").forEach((el, idx) => {
+    el.classList.toggle("active", idx === current);
+  });
+  prevBtn.disabled = current === 0;
+  nextBtn.disabled = current === SLIDES.length - 1;
+  window.scrollTo({top:0, behavior:"smooth"});
+  updateProgress();
+}
+
+prevBtn.addEventListener("click", () => showSlide(current - 1));
+nextBtn.addEventListener("click", () => showSlide(current + 1));
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, textarea")) return;
+  if (e.key === "ArrowLeft")  showSlide(current - 1);
+  if (e.key === "ArrowRight") showSlide(current + 1);
+});
+
+/* =========================================================
+   8) HELPERS
+   ========================================================= */
+function clearFeedback(i){
+  const fb = document.querySelector(`[data-feedback="${i}"]`);
+  if (fb){ fb.textContent = ""; fb.className = "feedback"; }
+}
+
+function cssEscape(str){
+  return str.replace(/["\\]/g, "\\$&");
+}
+
+let toastTimer;
+function showToast(){
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+}
+
+/* =========================================================
+   9) INIT
+   ========================================================= */
+function init(){
+  // Initialize state
+  SLIDES.forEach((s, i) => {
+    state[i] = { slots: s.solution.map(() => null), checked: false };
+  });
+  buildSlides();
+  SLIDES.forEach((_, i) => renderSlide(i));
+  buildDots();
+  showSlide(0);
+}
+init();
+
+/* =========================================================
+   10) RESTORE STATE (after re-render)
+   ========================================================= */
+function restoreState(i){
+  const st = state[i];
+
+  // Show all bank cards first
+  document.querySelectorAll(`[data-bank="${i}"] .card`)
+    .forEach(c => c.classList.remove("used"));
+
+  // Render occupied slots
+  st.slots.forEach((cmd, idx) => {
+    if (cmd != null){
+      hideBankCard(i, cmd);
+    }
+    renderSlot(i, idx);
+  });
+}
+</script>
+</body>
+</html>
